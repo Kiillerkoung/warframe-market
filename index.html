@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WARFRAME · Market Scanner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap');
+
+  :root {
+    --gold: #c8a84b;
+    --gold-bright: #f0d070;
+    --teal: #00d4c8;
+    --teal-dim: #007a74;
+    --dark: #080c10;
+    --dark2: #0d1520;
+    --dark3: #111c2a;
+    --panel: rgba(13, 21, 32, 0.95);
+    --border: rgba(200, 168, 75, 0.25);
+    --border-teal: rgba(0, 212, 200, 0.25);
+    --text: #c8d8e8;
+    --text-dim: #607080;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,200,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,200,0.025) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; top:-50%; left:-50%; width:200%; height:200%;
+    background:
+      radial-gradient(ellipse at 65% 15%, rgba(0,212,200,0.07) 0%, transparent 45%),
+      radial-gradient(ellipse at 15% 85%, rgba(200,168,75,0.06) 0%, transparent 45%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 48px 20px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    text-align: center;
+    margin-bottom: 52px;
+    animation: fadeDown 0.7s ease both;
+  }
+  .logo-wrap {
+    display: flex; align-items: center;
+    justify-content: center; gap: 18px; margin-bottom: 10px;
+  }
+  .logo-line { flex:1; max-width:100px; height:1px; }
+  .logo-line.l { background: linear-gradient(90deg, transparent, var(--gold)); }
+  .logo-line.r { background: linear-gradient(90deg, var(--gold), transparent); }
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 2.4rem; font-weight: 900; letter-spacing: 0.18em;
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-bright) 45%, var(--gold) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .subtitle {
+    font-size: 0.85rem; letter-spacing: 0.35em; color: var(--teal);
+    text-transform: uppercase; margin-top: 8px; opacity: 0.85;
+  }
+
+  /* ── PLATFORM TABS ── */
+  .section-label {
+    font-family: 'Orbitron', sans-serif; font-size: 0.65rem;
+    letter-spacing: 0.18em; color: var(--teal); text-transform: uppercase;
+    margin-bottom: 10px; display: block;
+  }
+  .platform-tabs {
+    display: flex; gap: 6px; margin-bottom: 32px; flex-wrap: wrap;
+    animation: fadeUp 0.7s 0.1s ease both;
+  }
+  .tab {
+    padding: 7px 16px;
+    font-family: 'Orbitron', sans-serif; font-size: 0.65rem;
+    letter-spacing: 0.1em; border: 1px solid var(--border);
+    background: transparent; color: var(--text-dim);
+    cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+    border-radius: 2px;
+  }
+  .tab.active { background: rgba(0,212,200,0.1); border-color: var(--teal); color: var(--teal); }
+  .tab:hover:not(.active) { border-color: var(--border-teal); color: var(--text); }
+
+  /* ── SEARCH BOX ── */
+  .search-section { position: relative; animation: fadeUp 0.7s 0.15s ease both; }
+
+  .search-wrap {
+    position: relative; display: flex; align-items: center;
+  }
+
+  .search-icon {
+    position: absolute; left: 16px; color: var(--teal); opacity: 0.7;
+    pointer-events: none; z-index: 2;
+  }
+
+  .search-input {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px 4px 0 0;
+    padding: 16px 50px 16px 48px;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem; letter-spacing: 0.04em;
+    outline: none;
+    transition: border-color 0.25s, box-shadow 0.25s;
+    backdrop-filter: blur(12px);
+    caret-color: var(--teal);
+  }
+  .search-input:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 1px rgba(0,212,200,0.2), 0 4px 24px rgba(0,212,200,0.08);
+  }
+  .search-input::placeholder { color: var(--text-dim); }
+
+  /* Clear button */
+  .clear-btn {
+    position: absolute; right: 14px;
+    background: none; border: none; cursor: pointer;
+    color: var(--text-dim); padding: 4px;
+    display: none; transition: color 0.2s;
+  }
+  .clear-btn:hover { color: var(--text); }
+  .clear-btn.visible { display: flex; }
+
+  /* ── DROPDOWN ── */
+  .dropdown {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: var(--panel);
+    border: 1px solid var(--teal);
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    max-height: 380px; overflow-y: auto;
+    z-index: 100;
+    display: none;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,212,200,0.1);
+  }
+  .dropdown.open { display: block; }
+
+  /* Custom scrollbar */
+  .dropdown::-webkit-scrollbar { width: 4px; }
+  .dropdown::-webkit-scrollbar-track { background: transparent; }
+  .dropdown::-webkit-scrollbar-thumb { background: rgba(0,212,200,0.3); border-radius: 2px; }
+
+  .dropdown-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 11px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.15s;
+    user-select: none;
+  }
+  .dropdown-item:last-child { border-bottom: none; }
+  .dropdown-item:hover, .dropdown-item.active {
+    background: rgba(0,212,200,0.08);
+  }
+
+  .dd-thumb {
+    width: 36px; height: 36px; flex-shrink: 0;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(200,168,75,0.2);
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .dd-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .dd-thumb-placeholder { font-size: 0.9rem; color: var(--text-dim); }
+
+  .dd-info { flex: 1; min-width: 0; }
+  .dd-name {
+    font-size: 0.92rem; color: var(--text); letter-spacing: 0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .dd-name mark {
+    background: none; color: var(--gold-bright); font-weight: 700;
+  }
+  .dd-category {
+    font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.06em;
+    text-transform: uppercase; margin-top: 2px;
+  }
+
+  .dd-arrow { color: var(--teal); opacity: 0.5; flex-shrink: 0; }
+
+  .dd-empty {
+    padding: 20px 16px; text-align: center;
+    color: var(--text-dim); font-size: 0.88rem; letter-spacing: 0.05em;
+  }
+
+  .dd-loading {
+    padding: 18px 16px; display: flex; align-items: center;
+    gap: 10px; color: var(--text-dim); font-size: 0.85rem;
+  }
+  .mini-spinner {
+    width: 14px; height: 14px; flex-shrink: 0;
+    border: 2px solid rgba(0,212,200,0.2); border-top-color: var(--teal);
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+
+  /* ── RESULTS ── */
+  #results { margin-top: 32px; }
+
+  .result-title {
+    font-family: 'Orbitron', sans-serif; font-size: 0.75rem;
+    letter-spacing: 0.18em; color: var(--text-dim);
+    text-transform: uppercase; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .result-title::after { content:''; flex:1; height:1px; background: linear-gradient(90deg, var(--border), transparent); }
+
+  /* Item card */
+  .item-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px; overflow: hidden;
+    backdrop-filter: blur(12px);
+    animation: fadeUp 0.35s ease both;
+  }
+
+  /* Card top: icon + name + link */
+  .card-header {
+    display: flex; align-items: center; gap: 18px;
+    padding: 20px 24px;
+    background: linear-gradient(90deg, rgba(200,168,75,0.06), transparent);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .card-thumb {
+    width: 76px; height: 76px; flex-shrink: 0;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .card-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .card-thumb-ph { font-family: 'Orbitron', sans-serif; font-size: 1.4rem; color: var(--text-dim); }
+
+  .card-info { flex: 1; min-width: 160px; }
+  .card-name {
+    font-family: 'Orbitron', sans-serif; font-size: 1rem;
+    color: var(--gold-bright); letter-spacing: 0.08em; margin-bottom: 7px;
+  }
+  .card-badges { display: flex; flex-wrap: wrap; gap: 7px; }
+  .badge {
+    font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 3px 10px; border: 1px solid; border-radius: 2px;
+  }
+  .badge-cat   { color: var(--teal); border-color: rgba(0,212,200,0.3); background: rgba(0,212,200,0.07); }
+  .badge-rank  { color: var(--gold); border-color: rgba(200,168,75,0.3); background: rgba(200,168,75,0.07); }
+  .badge-trade { color: #a080e0; border-color: rgba(160,128,224,0.3); background: rgba(160,128,224,0.07); }
+
+  .card-link {
+    font-family: 'Orbitron', sans-serif; font-size: 0.7rem;
+    letter-spacing: 0.08em; color: var(--teal);
+    text-decoration: none; align-self: flex-start; white-space: nowrap;
+  }
+  .card-link:hover { text-decoration: underline; }
+
+  /* Price grid */
+  .price-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px; background: var(--border);
+  }
+  @media (max-width: 600px) { .price-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .price-cell { background: var(--dark3); padding: 18px 18px; }
+  .price-label { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 6px; }
+  .price-val { font-family: 'Orbitron', sans-serif; font-size: 1.45rem; font-weight: 700; }
+  .price-val.s { color: var(--teal); }
+  .price-val.b { color: #e88040; }
+  .price-val.n { color: var(--text-dim); font-size: 1rem; }
+  .price-sub { font-size: 0.72rem; color: var(--text-dim); margin-top: 3px; }
+
+  /* Orders panel */
+  .orders-panel {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px; background: var(--border);
+    border-top: 1px solid var(--border);
+  }
+  @media (max-width: 500px) { .orders-panel { grid-template-columns: 1fr; } }
+
+  .orders-col { background: var(--dark2); padding: 16px 18px; }
+  .orders-col-title {
+    font-family: 'Orbitron', sans-serif; font-size: 0.68rem;
+    letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .sell-title { color: var(--teal); }
+  .buy-title  { color: #e88040; }
+
+  .order-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.84rem; gap: 8px;
+  }
+  .order-row:last-child { border-bottom: none; }
+  .o-user { color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .o-qty  { color: var(--text-dim); font-size: 0.74rem; white-space: nowrap; }
+  .o-price { font-family: 'Orbitron', sans-serif; font-size: 0.86rem; font-weight: 700; white-space: nowrap; }
+  .o-price.s { color: var(--teal); }
+  .o-price.b { color: #e88040; }
+  .no-orders { color: var(--text-dim); font-size: 0.82rem; }
+
+  /* Footer */
+  .card-footer {
+    padding: 10px 18px; background: rgba(0,0,0,0.25);
+    border-top: 1px solid var(--border);
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .foot-item { font-size: 0.75rem; color: var(--text-dim); }
+  .foot-item span { color: var(--text); }
+
+  /* Loading skeleton */
+  .skeleton {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 4px; padding: 24px;
+    animation: pulse 1.4s ease infinite;
+  }
+  .skel-line {
+    height: 14px; background: rgba(255,255,255,0.05);
+    border-radius: 3px; margin-bottom: 10px;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  /* Error */
+  .error-card {
+    background: rgba(180,50,50,0.08); border: 1px solid rgba(200,80,80,0.3);
+    border-radius: 4px; padding: 18px 22px; color: #e07070;
+    font-size: 0.88rem; letter-spacing: 0.04em;
+  }
+
+  /* Animations */
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-18px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeUp   { from{opacity:0;transform:translateY(18px)}  to{opacity:1;transform:translateY(0)} }
+  @keyframes spin     { to{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-line l"></div>
+      <h1>MARKET SCANNER</h1>
+      <div class="logo-line r"></div>
+    </div>
+    <p class="subtitle">Warframe · Live Price Intelligence · 100% Free</p>
+  </header>
+
+  <!-- Platform -->
+  <span class="section-label">Platform</span>
+  <div class="platform-tabs">
+    <button class="tab active" data-platform="pc">PC</button>
+    <button class="tab" data-platform="ps4">PS4</button>
+    <button class="tab" data-platform="xbox">Xbox</button>
+    <button class="tab" data-platform="switch">Switch</button>
+    <button class="tab" data-platform="mobile">Mobile</button>
+  </div>
+
+  <!-- Search -->
+  <span class="section-label">Search Item</span>
+  <div class="search-section">
+    <div class="search-wrap">
+      <!-- Search icon -->
+      <svg class="search-icon" width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M12 12 L16 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+      </svg>
+
+      <input
+        type="text"
+        class="search-input"
+        id="searchInput"
+        placeholder="Type an item name…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+
+      <!-- Clear -->
+      <button class="clear-btn" id="clearBtn" title="Clear">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M2 2 L12 12 M12 2 L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Dropdown suggestions -->
+    <div class="dropdown" id="dropdown"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results"></div>
+
+</div>
+
+<script>
+// ============================================================================
+// Config
+// ============================================================================
+const WFM_API    = 'https://api.warframe.market/v2';
+const WFM_ASSETS = 'https://warframe.market/static/assets/';
+
+let selectedPlatform = 'pc';
+let itemsCache       = null;   // full item list from GET /v2/items
+let activeIdx        = -1;     // keyboard nav index
+let filteredItems    = [];     // current suggestion list
+let debounceTimer    = null;
+
+// ── Platform tabs ────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab =>
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    selectedPlatform = tab.dataset.platform;
+    itemsCache = null;
+  })
+);
+
+// ── Elements ─────────────────────────────────────────────────────────────────
+const searchInput = document.getElementById('searchInput');
+const clearBtn    = document.getElementById('clearBtn');
+const dropdown    = document.getElementById('dropdown');
+const resultsEl   = document.getElementById('results');
+
+// ── Load item list on page load (so suggestions are instant) ─────────────────
+loadItemList();
+
+async function loadItemList() {
+  try {
+    const r = await wfmGet('/items');
+    itemsCache = r?.data || [];
+  } catch (e) {
+    console.warn('Could not preload items:', e.message);
+  }
+}
+
+// ── Search input ─────────────────────────────────────────────────────────────
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim();
+  clearBtn.classList.toggle('visible', q.length > 0);
+  activeIdx = -1;
+
+  if (!q) { closeDropdown(); return; }
+
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => showSuggestions(q), 120);
+});
+
+searchInput.addEventListener('keydown', e => {
+  if (!dropdown.classList.contains('open')) return;
+
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    activeIdx = Math.min(activeIdx + 1, filteredItems.length - 1);
+    highlightItem(activeIdx);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    activeIdx = Math.max(activeIdx - 1, 0);
+    highlightItem(activeIdx);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (activeIdx >= 0 && filteredItems[activeIdx]) {
+      selectItem(filteredItems[activeIdx]);
+    }
+  } else if (e.key === 'Escape') {
+    closeDropdown();
+  }
+});
+
+// Close dropdown when clicking outside
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-section')) closeDropdown();
+});
+
+// Clear button
+clearBtn.addEventListener('click', () => {
+  searchInput.value = '';
+  clearBtn.classList.remove('visible');
+  closeDropdown();
+  searchInput.focus();
+});
+
+// ── Build suggestions ─────────────────────────────────────────────────────────
+async function showSuggestions(query) {
+  // If items not loaded yet, show spinner and wait
+  if (!itemsCache) {
+    dropdown.innerHTML = `<div class="dd-loading"><div class="mini-spinner"></div> Loading item database…</div>`;
+    dropdown.classList.add('open');
+    await loadItemList();
+  }
+
+  if (!itemsCache?.length) {
+    dropdown.innerHTML = `<div class="dd-empty">Could not load item list. Check your connection.</div>`;
+    dropdown.classList.add('open');
+    return;
+  }
+
+  const q = query.toLowerCase();
+
+  // Score-based matching: exact start > word start > contains
+  const scored = [];
+  for (const item of itemsCache) {
+    const name = (item.i18n?.en?.name || item.name || '').toLowerCase();
+    if (!name.includes(q)) continue;
+    let score = 0;
+    if (name === q)             score = 100;
+    else if (name.startsWith(q)) score = 80;
+    else if (name.includes(' ' + q)) score = 60;
+    else                         score = 20;
+    scored.push({ item, score, name });
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  filteredItems = scored.slice(0, 12).map(s => s.item);
+
+  if (!filteredItems.length) {
+    dropdown.innerHTML = `<div class="dd-empty">No items found for "<strong style="color:var(--text)">${escHtml(query)}</strong>"</div>`;
+    dropdown.classList.add('open');
+    return;
+  }
+
+  dropdown.innerHTML = filteredItems.map((item, i) => {
+    const name     = item.i18n?.en?.name || item.name || item.slug;
+    const category = item.category || item.itemType || item.type || '';
+    const iconPath = item.i18n?.en?.thumb || item.thumb || item.i18n?.en?.icon || item.icon || null;
+    const iconUrl  = iconPath ? (iconPath.startsWith('http') ? iconPath : WFM_ASSETS + iconPath) : null;
+
+    // Highlight matched letters
+    const highlighted = highlightMatch(name, query);
+
+    return `
+      <div class="dropdown-item" data-idx="${i}">
+        <div class="dd-thumb">
+          ${iconUrl
+            ? `<img src="${iconUrl}" alt="" onerror="this.parentElement.innerHTML='<span class=dd-thumb-placeholder>☿</span>'">`
+            : `<span class="dd-thumb-placeholder">☿</span>`}
+        </div>
+        <div class="dd-info">
+          <div class="dd-name">${highlighted}</div>
+          ${category ? `<div class="dd-category">${escHtml(category)}</div>` : ''}
+        </div>
+        <svg class="dd-arrow" width="10" height="10" viewBox="0 0 10 10" fill="none">
+          <path d="M2 5 L8 5 M5 2 L8 5 L5 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/>
+        </svg>
+      </div>`;
+  }).join('');
+
+  // Click events on suggestions
+  dropdown.querySelectorAll('.dropdown-item').forEach(el => {
+    el.addEventListener('mousedown', e => {
+      e.preventDefault();
+      const idx = parseInt(el.dataset.idx);
+      selectItem(filteredItems[idx]);
+    });
+    el.addEventListener('mousemove', () => {
+      activeIdx = parseInt(el.dataset.idx);
+      highlightItem(activeIdx);
+    });
+  });
+
+  dropdown.classList.add('open');
+}
+
+function highlightItem(idx) {
+  dropdown.querySelectorAll('.dropdown-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+  const active = dropdown.querySelector('.dropdown-item.active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+function closeDropdown() {
+  dropdown.classList.remove('open');
+  dropdown.innerHTML = '';
+  filteredItems = [];
+  activeIdx = -1;
+}
+
+// ── Select an item from dropdown ─────────────────────────────────────────────
+async function selectItem(item) {
+  const name = item.i18n?.en?.name || item.name || item.slug;
+  searchInput.value = name;
+  closeDropdown();
+  await fetchAndRender(item);
+}
+
+// ============================================================================
+// Fetch full details + orders and render
+// ============================================================================
+async function fetchAndRender(shortItem) {
+  const slug = shortItem.slug;
+  resultsEl.innerHTML = '';
+
+  // Show skeleton
+  resultsEl.innerHTML = `
+    <div class="result-title">Loading</div>
+    <div class="skeleton">
+      <div class="skel-line" style="width:55%"></div>
+      <div class="skel-line" style="width:35%"></div>
+      <div class="skel-line" style="width:70%;margin-top:20px"></div>
+    </div>`;
+
+  try {
+    // GET /v2/item/{slug} — full item info
+    let fullItem = shortItem;
+    try {
+      const r = await wfmGet(`/item/${slug}`);
+      if (r?.data) fullItem = r.data;
+    } catch {}
+
+    // GET /v2/orders/item/{slug}/top — live orders from online users
+    const ordersRes  = await wfmGet(`/orders/item/${slug}/top`);
+    const sellOrders = ordersRes?.data?.sell || [];
+    const buyOrders  = ordersRes?.data?.buy  || [];
+
+    // Stats
+    const topSell    = sellOrders[0];
+    const topBuy     = buyOrders[0];
+    const sellPrices = sellOrders.map(o => o.platinum).sort((a,b)=>a-b);
+    const medianSell = sellPrices.length ? sellPrices[Math.floor(sellPrices.length/2)] : null;
+    const spread     = (topSell && topBuy) ? topSell.platinum - topBuy.platinum : null;
+
+    // Item info
+    const displayName = fullItem?.i18n?.en?.name || fullItem?.name || slug;
+    const category    = fullItem?.category || fullItem?.itemType || fullItem?.type || '';
+    const maxRank     = fullItem?.attributes?.maxRank ?? fullItem?.maxRank ?? null;
+    const tradable    = fullItem?.tradable;
+
+    // Icon from warframe.market/static/assets/
+    const iconPath =
+      fullItem?.i18n?.en?.thumb  ||
+      fullItem?.i18n?.en?.icon   ||
+      fullItem?.thumb            ||
+      fullItem?.icon             ||
+      shortItem?.i18n?.en?.thumb ||
+      shortItem?.thumb           ||
+      null;
+    const iconUrl = iconPath
+      ? (iconPath.startsWith('http') ? iconPath : WFM_ASSETS + iconPath)
+      : null;
+
+    resultsEl.innerHTML = `
+      <div class="result-title">Market Data · ${escHtml(selectedPlatform.toUpperCase())}</div>
+
+      <div class="item-card">
+
+        <!-- Header -->
+        <div class="card-header">
+          <div class="card-thumb">
+            ${iconUrl
+              ? `<img src="${iconUrl}" alt="${escHtml(displayName)}"
+                      onerror="this.parentElement.innerHTML='<span class=card-thumb-ph>☿</span>'">`
+              : `<span class="card-thumb-ph">☿</span>`}
+          </div>
+          <div class="card-info">
+            <div class="card-name">${escHtml(displayName)}</div>
+            <div class="card-badges">
+              ${category ? `<span class="badge badge-cat">${escHtml(category)}</span>` : ''}
+              ${maxRank != null ? `<span class="badge badge-rank">Rank 0–${maxRank}</span>` : ''}
+              ${tradable === true ? `<span class="badge badge-trade">Tradable</span>` : ''}
+            </div>
+          </div>
+          <a class="card-link"
+             href="https://warframe.market/items/${slug}"
+             target="_blank" rel="noopener">View on WFM ↗</a>
+        </div>
+
+        <!-- Price summary -->
+        <div class="price-grid">
+          <div class="price-cell">
+            <div class="price-label">Lowest Ask</div>
+            ${topSell
+              ? `<div class="price-val s">${topSell.platinum}</div>
+                 <div class="price-sub">☿ · ${escHtml(topSell.user?.name || topSell.user?.slug || '—')}</div>`
+              : `<div class="price-val n">—</div><div class="price-sub">no online sellers</div>`}
+          </div>
+          <div class="price-cell">
+            <div class="price-label">Highest Offer</div>
+            ${topBuy
+              ? `<div class="price-val b">${topBuy.platinum}</div>
+                 <div class="price-sub">☿ · ${escHtml(topBuy.user?.name || topBuy.user?.slug || '—')}</div>`
+              : `<div class="price-val n">—</div><div class="price-sub">no online buyers</div>`}
+          </div>
+          <div class="price-cell">
+            <div class="price-label">Median Sell</div>
+            ${medianSell != null
+              ? `<div class="price-val s">${medianSell}</div><div class="price-sub">☿ top 5</div>`
+              : `<div class="price-val n">—</div>`}
+          </div>
+          <div class="price-cell">
+            <div class="price-label">Spread</div>
+            ${spread != null
+              ? `<div class="price-val" style="color:var(--text)">${spread}</div><div class="price-sub">☿ platinum</div>`
+              : `<div class="price-val n">—</div>`}
+          </div>
+        </div>
+
+        <!-- Order lists -->
+        <div class="orders-panel">
+          <div class="orders-col">
+            <div class="orders-col-title sell-title">↓ Sell Orders (online)</div>
+            ${sellOrders.length
+              ? sellOrders.slice(0,5).map(o => `
+                  <div class="order-row">
+                    <span class="o-user">${escHtml(o.user?.name || o.user?.slug || '—')}</span>
+                    <span class="o-qty">×${o.quantity}</span>
+                    <span class="o-price s">${o.platinum}p</span>
+                  </div>`).join('')
+              : `<div class="no-orders">No online sellers</div>`}
+          </div>
+          <div class="orders-col">
+            <div class="orders-col-title buy-title">↑ Buy Orders (online)</div>
+            ${buyOrders.length
+              ? buyOrders.slice(0,5).map(o => `
+                  <div class="order-row">
+                    <span class="o-user">${escHtml(o.user?.name || o.user?.slug || '—')}</span>
+                    <span class="o-qty">×${o.quantity}</span>
+                    <span class="o-price b">${o.platinum}p</span>
+                  </div>`).join('')
+              : `<div class="no-orders">No online buyers</div>`}
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="card-footer">
+          <div class="foot-item">Sellers online: <span>${sellOrders.length}</span></div>
+          <div class="foot-item">Buyers online: <span>${buyOrders.length}</span></div>
+          <div class="foot-item">Platform: <span>${selectedPlatform.toUpperCase()}</span></div>
+          <div class="foot-item">Crossplay: <span>ON</span></div>
+          <div class="foot-item">Source: <span>api.warframe.market/v2</span></div>
+        </div>
+
+      </div>`;
+
+  } catch (e) {
+    resultsEl.innerHTML = `<div class="error-card">⚠ ${escHtml(e.message)}</div>`;
+  }
+}
+
+// ============================================================================
+// WFM API helper
+// ============================================================================
+async function wfmGet(path) {
+  const res = await fetch(`${WFM_API}${path}`, {
+    headers: {
+      'Platform':  selectedPlatform,
+      'Crossplay': 'true',
+      'Language':  'en',
+    }
+  });
+  if (!res.ok) throw new Error(`WFM API error ${res.status} on ${path}`);
+  return res.json();
+}
+
+// ============================================================================
+// Utilities
+// ============================================================================
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function highlightMatch(name, query) {
+  const safe  = escHtml(name);
+  const safeQ = escHtml(query);
+  const idx   = safe.toLowerCase().indexOf(safeQ.toLowerCase());
+  if (idx < 0) return safe;
+  return safe.slice(0, idx)
+    + `<mark>${safe.slice(idx, idx + safeQ.length)}</mark>`
+    + safe.slice(idx + safeQ.length);
+}
+</script>
+</body>
+</html>
